@@ -732,6 +732,15 @@ def browser_allowlist() -> list[str]:
 def set_browser_allowlist(domains: str) -> None:
     with _db_lock:
         get_db().execute(
+            "INSERT INTO settings (key, value) VALUES (?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            ("browser_allowlist", domains.strip()),
+        )
+
+
+def set_browser_allowlist(domains: str) -> None:
+    with _db_lock:
+        get_db().execute(
             "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
             ("browser_allowlist", domains.strip()),
         )

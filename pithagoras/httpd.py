@@ -112,6 +112,11 @@ class HTTPError(Exception):
 Route = tuple[str, re.Pattern, Callable[[Request], Any]]
 _Middleware = Callable[[Request], Optional[Any]]
 
+# Middleware return value meaning "I wrote the response myself; stop dispatch
+# and send nothing more" — for raw proxying, which is neither a Response nor
+# an SSE stream that fell through a route.
+HANDLED = object()
+
 
 def _compile(path: str) -> re.Pattern:
     # "/api/sessions/:id/events" -> named groups
@@ -132,6 +137,12 @@ class App:
         self._chain: list[tuple[str, Any]] = []  # ("route", Route) | ("middleware", (prefix, fn))
         self.middleware: list[tuple[str, _Middleware]] = []
         self.fallback: Optional[Callable[[Request], Any]] = None
+        # (prefix, handler) for connection upgrades; the handler hijacks the
+        # socket and owns it from then on.
+        self.upgrade_handlers: list[tuple[str, Callable[["Handler"], None]]] = []
+
+    def on_upgrade(self, prefix: str, fn: Callable[["Handler"], None]) -> None:
+        self.upgrade_handlers.append((prefix, fn))
 
     def add(self, method: str, path: str, handler: Callable[[Request], Any]):
         route: Route = (method.upper(), _compile(path), handler)
@@ -236,8 +247,8 @@ class Handler(BaseHTTPRequestHandler):
             import traceback
             traceback.print_exc()
             out = error_response(500, str(e) or e.__class__.__name__)
-        if out is None:
-            # Handler wrote the response itself (SSE, streams).
+        if out is None or out is HANDLED:
+            # Handler wrote the response itself (SSE, streams, raw proxy).
             return
         self._send(out)
 
@@ -273,7 +284,23 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass
 
+    def _maybe_upgrade(self) -> bool:
+        """A connection upgrade is owned by its handler, not the route table."""
+        if "upgrade" not in self.headers.get("Connection", "").lower():
+            return False
+        path = self.path.split("?", 1)[0]
+        for prefix, fn in self.app.upgrade_handlers:
+            if path.startswith(prefix):
+                # The handler hijacks the socket; there is no HTTP response
+                # cycle left to run after it returns.
+                self.close_connection = True
+                fn(self)
+                return True
+        return False
+
     def do_GET(self):
+        if self._maybe_upgrade():
+            return
         self._handle()
 
     def do_POST(self):
