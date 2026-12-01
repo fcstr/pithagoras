@@ -2,11 +2,13 @@
 
 Routes for auth, global settings, workspaces, sessions, per-session config,
 the SSE event stream, and the static web UI. Runs on the small stdlib
-framework in httpd.py.
+framework in httpd.py. The add-on routers live in their own modules:
+api_people, api_packages, api_mcp, api_extensions, api_routines, api_browser,
+api_voice, api_terminal; the browser proxy is browser_proxy.
 
-Not yet ported (deferred from the TS index.ts): the channel and routine
-supervisors, the skills/mcp/packages/voice/browser/terminal routers, the
-browser proxy, and the llama.cpp prefill proxy.
+Still deferred from the TS index.ts: the channel supervisor (its transports
+are JS npm packages), the skills router (its loader is pi's JS SDK), and the
+pi-side SDK extensions (guard, canvas tools, ask-primary, voice-first).
 """
 
 from __future__ import annotations
@@ -19,7 +21,17 @@ from typing import Any, Optional
 
 from . import agent_setup
 from .agent import agent_home, resolve_channel_session
+from .api_browser import browser_routes, pin_connection
+from .api_extensions import extensions_routes
+from .api_mcp import mcp_routes
+from .api_packages import packages_routes
+from .api_people import people_routes
+from .api_routines import routines_routes
+from .api_terminal import terminal_routes
+from .api_voice import start_maintenance as start_voice_maintenance, voice_routes
 from .auth import AUTH_ENABLED, check_password, is_authed, issue_cookie_value, require_auth
+from .browser_frames import watch_browser_frames
+from .browser_proxy import mount_browser_proxy
 from .canvases import (
     canvas_events,
     create_canvas,
@@ -48,6 +60,7 @@ from .db import (
 from .executors import EXECUTOR_KIND
 from .httpd import App, Response, error_response, json_response, set_cookie_header
 from .live_events import nanoid
+from .llama_progress import start_llama_proxy
 from .pi_builtins import get_builtin_commands
 from .pi_settings import (
     COMPACTION_DEFAULTS,
@@ -56,6 +69,7 @@ from .pi_settings import (
     write_compaction_settings,
 )
 from .session_manager import sessions
+from .routine_supervisor import routine_supervisor
 from .slug import is_valid_slug, slugify
 
 # WORKSPACE_ROOT is the new name; WORKSPACE_ROOT still works for existing deploys.
@@ -734,6 +748,19 @@ def build_app(web_dist: Optional[str] = None) -> App:
             sessions.off(name, on_event)
         return None
 
+    # --- add-on routers (people, routines, mcp, packages, browser, voice, terminal) ---
+
+    people_routes(app)
+    packages_routes(app)
+    extensions_routes(app)
+    routines_routes(app)
+    mcp_routes(app)
+    browser_routes(app)
+    voice_routes(app)
+    terminal_routes(app)
+    # Before the SPA fallback, which answers everything that is not /api.
+    mount_browser_proxy(app)
+
     # --- static web UI ---
 
     if web_dist and os.path.isdir(web_dist):
@@ -788,9 +815,23 @@ def run() -> None:
     print(f"  workspaces: {WORKSPACE_ROOT}")
     print(f"  auth:     {'password' if AUTH_ENABLED else 'DISABLED'}")
 
+    # Schedules resume with the server; a routine due while it was down does
+    # not fire retroactively, it simply waits for its next slot.
+    routine_supervisor.start()
+    # Keeps the agent's browser rendering when nobody has the panel open.
+    watch_browser_frames()
+    # Reports how far llama.cpp has got through a prompt, which is otherwise
+    # a silent minute or two before the first token.
+    start_llama_proxy(sessions.report_prefill)
+    # Pins any browser MCP connection the portal wrote to a known version.
+    pin_connection()
+    # The voice lease sweep, and reconciliation of a pending managed setup.
+    start_voice_maintenance()
+
     def shutdown(signum, _frame):
         import signal as _signal
         print(f"{_signal.Signals(signum).name} received — stopping running sessions")
+        routine_supervisor.stop()
         sessions.shutdown()
         # Close in a thread: serve_forever is what is running on this one.
         threading.Thread(target=server.shutdown, daemon=True).start()
