@@ -2,8 +2,9 @@ import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { mkdir, copyFile } from 'node:fs/promises';
 const require = createRequire(import.meta.url);
-const vad = dirname(require.resolve('@ricky0123/vad-web'));
-const ort = dirname(require.resolve('onnxruntime-web/wasm'));
+const vadEntry = require.resolve('@ricky0123/vad-web');
+const vad = dirname(vadEntry);
+const ort = dirname(createRequire(vadEntry).resolve('onnxruntime-web/wasm'));
 const output = resolve(import.meta.dirname, '../public/voice-assets');
 await mkdir(output, { recursive: true });
 for (const [base, files] of [

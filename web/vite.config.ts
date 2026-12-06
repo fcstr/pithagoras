@@ -33,5 +33,5 @@ export default defineConfig({
       });
     },
   }],
-  server: { port: 5190, proxy: { "/api": "http://localhost:4100" } },
+  server: { host: "0.0.0.0", port: 3000, allowedHosts: true, proxy: { "/api": "http://localhost:4100" } },
 });

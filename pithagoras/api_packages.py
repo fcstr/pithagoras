@@ -14,6 +14,7 @@ import os
 import re
 import subprocess
 
+from .executors import resolve_pi_bin
 from .httpd import App, error_response
 from .pi_settings import pi_settings_path
 
@@ -21,7 +22,7 @@ from .pi_settings import pi_settings_path
 def _pi(args: list[str]) -> tuple[str, str]:
     try:
         result = subprocess.run(
-            ["pi", *args], timeout=120, capture_output=True, text=True, check=True
+            [resolve_pi_bin(), *args], timeout=120, capture_output=True, text=True, check=True
         )
         return result.stdout, result.stderr
     except subprocess.CalledProcessError as error:
@@ -43,6 +44,8 @@ def packages_routes(app: App) -> None:
             stdout, _ = _pi(["list"])
             return {"output": stdout.strip()}
         except Exception as error:
+            if "No such file or directory" in str(error):
+                return {"output": ""}
             return error_response(500, str(error))
 
     @app.post("/api/packages")

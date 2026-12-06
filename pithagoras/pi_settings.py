@@ -15,7 +15,7 @@ from typing import Any, Callable, Optional
 
 def pi_agent_dir() -> str:
     return os.environ.get("PI_CODING_AGENT_DIR", "").strip() or os.path.join(
-        os.environ.get("HOME", "/data/home"), ".pi", "agent"
+        os.environ.get("HOME", "./data/home"), ".pi", "agent"
     )
 
 

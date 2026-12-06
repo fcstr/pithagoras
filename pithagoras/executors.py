@@ -13,13 +13,82 @@ Two kinds:
 
 from __future__ import annotations
 
+import glob
 import os
+import shutil
 import subprocess
 from typing import Optional
 
 from .pi_rpc import PiRpcClient
 
 EXECUTOR_KIND = os.environ.get("EXECUTOR", "host")
+_REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+
+
+def resolve_pi_bin() -> str:
+    """Locate the `pi` CLI binary from env, PATH, or local node_modules."""
+    override = os.environ.get("PI_BIN", "").strip()
+    if override:
+        return override
+    found = shutil.which("pi")
+    if found:
+        return found
+    local_candidates = [
+        os.path.join(_REPO_ROOT, "node_modules", ".bin", "pi"),
+        *sorted(
+            glob.glob(
+                os.path.join(
+                    _REPO_ROOT,
+                    "node_modules",
+                    ".bun",
+                    "*pi-coding-agent*",
+                    "node_modules",
+                    ".bin",
+                    "pi",
+                )
+            )
+        ),
+    ]
+    for candidate in local_candidates:
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            return candidate
+    return "pi"
+
+
+def _is_placeholder_key(val: str) -> bool:
+    v = val.strip()
+    return not v or v == "MY_GEMINI_API_KEY" or (v.startswith("<") and v.endswith(">"))
+
+
+def _looks_like_google_key(val: str) -> bool:
+    v = val.strip()
+    return v.startswith("AIza") or v.startswith("AQ.")
+
+
+def resolve_gemini_key(env: Optional[dict] = None) -> str:
+    src = env if env is not None else os.environ
+    for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY"):
+        val = (src.get(name) or "").strip()
+        if not _is_placeholder_key(val):
+            return val
+    # If the user pasted a Google/Gemini key into OPENROUTER_API_KEY because
+    # OpenRouter was the default field, route it to Google automatically.
+    openrouter = (src.get("OPENROUTER_API_KEY") or "").strip()
+    if _looks_like_google_key(openrouter):
+        return openrouter
+    return ""
+
+
+def has_real_gemini_key(env: Optional[dict] = None) -> bool:
+    return bool(resolve_gemini_key(env))
+
+
+def has_real_openrouter_key(env: Optional[dict] = None) -> bool:
+    src = env if env is not None else os.environ
+    val = (src.get("OPENROUTER_API_KEY") or "").strip()
+    if _is_placeholder_key(val) or _looks_like_google_key(val):
+        return False
+    return True
 
 
 def _pi_args(opts: dict, session_dir: str) -> list[str]:
@@ -33,6 +102,13 @@ def _pi_args(opts: dict, session_dir: str) -> list[str]:
 
 def _pi_env() -> dict:
     env = dict(os.environ)
+    gemini_key = resolve_gemini_key(env)
+    if gemini_key:
+        env["GEMINI_API_KEY"] = gemini_key
+    elif _is_placeholder_key(env.get("GEMINI_API_KEY", "")):
+        env.pop("GEMINI_API_KEY", None)
+    if not has_real_openrouter_key(env):
+        env.pop("OPENROUTER_API_KEY", None)
     # pi writes nothing interactive; make sure it never tries.
     env["CI"] = "1"
     env["TERM"] = "dumb"
@@ -49,7 +125,7 @@ class HostExecutor:
         session_dir = os.path.join(self._session_root, opts["sessionId"])
         os.makedirs(session_dir, exist_ok=True)
         child = subprocess.Popen(
-            ["pi", *_pi_args(opts, session_dir)],
+            [resolve_pi_bin(), *_pi_args(opts, session_dir)],
             cwd=opts["workspacePath"],
             env=_pi_env(),
             stdin=subprocess.PIPE,

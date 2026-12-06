@@ -8,6 +8,7 @@ import re
 import subprocess
 from typing import Optional
 
+from .executors import resolve_pi_bin
 from .httpd import App, error_response
 from .pi_settings import pi_settings_path
 
@@ -110,7 +111,7 @@ def extensions_routes(app: App) -> None:
     def extensions_get(req):
         try:
             result = subprocess.run(
-                ["pi", "list"], timeout=60, capture_output=True, text=True, check=True
+                [resolve_pi_bin(), "list"], timeout=60, capture_output=True, text=True, check=True
             )
             settings = _read_settings()
             infos = []
@@ -150,6 +151,8 @@ def extensions_routes(app: App) -> None:
                         )
                 infos.append(info)
             return {"extensions": infos, "settingsPath": pi_settings_path()}
+        except FileNotFoundError:
+            return {"extensions": [], "settingsPath": pi_settings_path()}
         except Exception as error:
             return error_response(500, str(error))
 

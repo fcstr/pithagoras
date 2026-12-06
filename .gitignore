@@ -18,4 +18,6 @@ web/public/voice-assets/
 
 playwright-report/
 test-results/
+.playwright-cli/
 __pycache__/
+*.pyc

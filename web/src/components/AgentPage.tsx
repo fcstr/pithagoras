@@ -121,6 +121,8 @@ export function AgentPage({ onSelect }: { onSelect: (id: string) => void }) {
                 setStarting(true);
                 try {
                   onSelect((await api.startAgentChat()).id);
+                } catch {
+                  // Stay on the Agent page if starting fails
                 } finally {
                   setStarting(false);
                 }

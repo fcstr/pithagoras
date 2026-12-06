@@ -23,20 +23,10 @@ from .slug import is_valid_slug, slugify
 
 
 def _can_send(channel_slug: str) -> bool:
-    """Whether a channel can speak first.
+    """Whether a channel can speak first."""
+    from .channel_supervisor import channel_supervisor
 
-    The channel supervisor (which runs the transports) is JS-only for now —
-    see channel_loader/channel_supervisor in the deferred list — so this
-    consults the supervisor when it is available and otherwise answers for
-    the channels the portal can configure. A wrong "yes" only means a report
-    destination that fails at send time; a wrong "no" hides a valid one.
-    """
-    try:
-        from .channel_supervisor import channel_supervisor  # not yet ported
-
-        return channel_supervisor.can_send(channel_slug)
-    except ImportError:
-        return False
+    return channel_supervisor.can_send(channel_slug)
 
 
 def _to_api(row: dict) -> dict:

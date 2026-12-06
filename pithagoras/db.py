@@ -505,11 +505,25 @@ def mark_orphaned_sessions_interrupted() -> int:
 
 
 def _setting_defaults() -> dict:
-    """Env, else pi's own settings.json, else "openrouter" as the last resort."""
+    """Env, else pi's own settings.json, else google (when a Gemini key is set) or openrouter."""
     from . import pi_settings
+    from .executors import has_real_gemini_key, has_real_openrouter_key
+
+    gemini_only = has_real_gemini_key() and not has_real_openrouter_key()
+
+    provider = os.environ.get("PI_PROVIDER") or pi_settings.pi_setting("defaultProvider") or ""
+    model = os.environ.get("PI_MODEL") or pi_settings.pi_setting("defaultModel") or ""
+
+    if gemini_only and (not provider or provider == "openrouter"):
+        provider = "google"
+        if not model or "/" in model:
+            model = "gemini-3.5-flash"
+    elif not provider:
+        provider = "openrouter"
+
     return {
-        "provider": os.environ.get("PI_PROVIDER") or pi_settings.pi_setting("defaultProvider") or "openrouter",
-        "model": os.environ.get("PI_MODEL") or pi_settings.pi_setting("defaultModel") or "",
+        "provider": provider,
+        "model": model,
         "thinkingLevel": os.environ.get("PI_THINKING_LEVEL")
         or pi_settings.pi_setting("defaultThinkingLevel")
         or "medium",
@@ -734,13 +748,5 @@ def set_browser_allowlist(domains: str) -> None:
         get_db().execute(
             "INSERT INTO settings (key, value) VALUES (?, ?) "
             "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-            ("browser_allowlist", domains.strip()),
-        )
-
-
-def set_browser_allowlist(domains: str) -> None:
-    with _db_lock:
-        get_db().execute(
-            "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
             ("browser_allowlist", domains.strip()),
         )

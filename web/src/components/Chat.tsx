@@ -99,6 +99,7 @@ export function Chat({
   const [canvasOpen, setCanvasOpen] = useState(false);
   const [voiceHost, setVoiceHost] = useState<HTMLDivElement | null>(null);
   const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
   const [panelRequest, setPanelRequest] = useState<"model" | "effort" | null>(null);
   // Whether there is a browser to watch, and whether you are watching it. Asked
   // once — the answer only changes when somebody installs or removes one.
@@ -253,9 +254,13 @@ export function Chat({
     }
 
     setSending(true);
+    setSendError(null);
     setInput("");
     try {
       await onSend(msg, voiceMode ? { voice: true } : undefined);
+    } catch (e) {
+      setInput(msg);
+      setSendError(e instanceof Error ? e.message : String(e));
     } finally {
       setSending(false);
     }
@@ -462,9 +467,20 @@ export function Chat({
             ))}
           </div>
         )}
+        {sendError && (
+          <div className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger">
+            <span className="min-w-0 break-words">{sendError}</span>
+            <button type="button" onClick={() => setSendError(null)} className="shrink-0 opacity-70 hover:opacity-100">
+              Dismiss
+            </button>
+          </div>
+        )}
         <textarea
           value={input}
-          onChange={(e) => setInput(e.target.value)}
+          onChange={(e) => {
+            setInput(e.target.value);
+            if (sendError) setSendError(null);
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();

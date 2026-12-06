@@ -57,12 +57,26 @@ export function buildTranscript(events: PortalEvent[]): Item[] {
         if (message?.role === "assistant" && Array.isArray(message.content)) {
           const text = message.content.filter((c: any) => c?.type === "text").map((c: any) => c.text ?? "").join("");
           const thinking = message.content.filter((c: any) => c?.type === "thinking").map((c: any) => c.thinking ?? "").join("");
-          if (!current) {
-            current = { kind: "assistant", id: `a${p.streamId ?? ev.seq}`, text: "", thinking: "", done: false, audio: audioReply };
-            items.push(current);
+          const errMsg = typeof message.errorMessage === "string" ? message.errorMessage.trim() : "";
+          const isErr = message.stopReason === "error" || Boolean(errMsg);
+          if (text || thinking || !isErr) {
+            if (!current) {
+              current = { kind: "assistant", id: `a${p.streamId ?? ev.seq}`, text: "", thinking: "", done: false, audio: audioReply };
+              items.push(current);
+            }
+            current.text = text;
+            current.thinking = thinking;
           }
-          current.text = text;
-          current.thinking = thinking;
+          if (ev.type === "message_end" && isErr) {
+            closeCurrent();
+            items.push({
+              kind: "notice",
+              id: `e${ev.seq}`,
+              text: errMsg || "The model request failed.",
+              tone: "error",
+            });
+            break;
+          }
         }
         if (ev.type === "message_end") closeCurrent();
         break;

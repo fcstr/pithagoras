@@ -1,14 +1,8 @@
-"""HTTP wiring — port of index.ts.
+"""HTTP wiring — full Python backend for Pithagoras.
 
 Routes for auth, global settings, workspaces, sessions, per-session config,
-the SSE event stream, and the static web UI. Runs on the small stdlib
-framework in httpd.py. The add-on routers live in their own modules:
-api_people, api_packages, api_mcp, api_extensions, api_routines, api_browser,
-api_voice, api_terminal; the browser proxy is browser_proxy.
-
-Still deferred from the TS index.ts: the channel supervisor (its transports
-are JS npm packages), the skills router (its loader is pi's JS SDK), and the
-pi-side SDK extensions (guard, canvas tools, ask-primary, voice-first).
+canvases, skills, channels, people, routines, packages, extensions, MCP,
+browser, voice, terminal, the SSE event stream, and the static web UI.
 """
 
 from __future__ import annotations
@@ -22,16 +16,19 @@ from typing import Any, Optional
 from . import agent_setup
 from .agent import agent_home, resolve_channel_session
 from .api_browser import browser_routes, pin_connection
+from .api_channels import channels_routes
 from .api_extensions import extensions_routes
 from .api_mcp import mcp_routes
 from .api_packages import packages_routes
 from .api_people import people_routes
 from .api_routines import routines_routes
+from .api_skills import skills_routes
 from .api_terminal import terminal_routes
 from .api_voice import start_maintenance as start_voice_maintenance, voice_routes
-from .auth import AUTH_ENABLED, check_password, is_authed, issue_cookie_value, require_auth
+from .auth import AUTH_ENABLED, check_password, is_authed, is_https_request, issue_cookie_value, require_auth
 from .browser_frames import watch_browser_frames
 from .browser_proxy import mount_browser_proxy
+from .channel_supervisor import channel_supervisor
 from .canvases import (
     canvas_events,
     create_canvas,
@@ -72,9 +69,11 @@ from .session_manager import sessions
 from .routine_supervisor import routine_supervisor
 from .slug import is_valid_slug, slugify
 
-# WORKSPACE_ROOT is the new name; WORKSPACE_ROOT still works for existing deploys.
-WORKSPACE_ROOT = os.path.abspath(os.environ.get("WORKSPACE_ROOT", "/workspaces"))
-PORT = int(os.environ.get("PORT", "4100"))
+# WORKSPACE_ROOT is the new name; WORKSPACES_DIR still works for existing deploys.
+WORKSPACE_ROOT = os.path.abspath(
+    os.environ.get("WORKSPACE_ROOT") or os.environ.get("WORKSPACES_DIR") or "./data/workspaces"
+)
+PORT = int(os.environ.get("PORT", "3000"))
 # How much of a long conversation a fresh page load replays.
 #
 # Small on purpose. Not a correctness limit — a reconnect with a cursor still
@@ -83,7 +82,7 @@ PORT = int(os.environ.get("PORT", "4100"))
 # history and then visibly scrolled through it.
 REPLAY_EVENTS = 1200
 # Persistent place for CLIs, kept on PATH so pi and its tools can reach them.
-BIN_DIR = os.path.abspath(os.environ.get("BIN_DIR", "/data/bin"))
+BIN_DIR = os.path.abspath(os.environ.get("BIN_DIR", "./data/bin"))
 
 
 def _err(e: Exception) -> Response:
@@ -119,8 +118,16 @@ def build_app(web_dist: Optional[str] = None) -> App:
         if not check_password(body.get("password")):
             return error_response(401, "Wrong password")
         name, value, max_age = issue_cookie_value()
+        https = is_https_request(req)
         return json_response({"ok": True}, headers={
-            "Set-Cookie": set_cookie_header(name, value, max_age=max_age),
+            "Set-Cookie": set_cookie_header(
+                name,
+                value,
+                max_age=max_age,
+                same_site="None" if https else "Lax",
+                secure=https,
+                partitioned=https,
+            ),
         })
 
     app.use("/api", require_auth)
@@ -225,6 +232,8 @@ def build_app(web_dist: Optional[str] = None) -> App:
         raw = (req.json or {}).get("name")
         if not isinstance(raw, str) or not raw.strip():
             return error_response(400, "name required")
+        if "/" in raw or "\\" in raw or ".." in raw:
+            return error_response(400, "Invalid workspace name")
         # "Cool Project" becomes the directory "cool-project", and that same
         # slug becomes the session title — one name drives both.
         name = slugify(raw)
@@ -428,14 +437,23 @@ def build_app(web_dist: Optional[str] = None) -> App:
         model runtime just to draw the pills under the composer — around 600ms
         for whichever session got there first. The stored model and effort are
         what those pills need, and they are right here on the row."""
+        from .executors import has_real_gemini_key, has_real_openrouter_key
+
         defaults = get_settings()
+        sess_provider = session.get("provider")
+        sess_model = session.get("model")
+        if sess_provider == "openrouter" and has_real_gemini_key() and not has_real_openrouter_key():
+            sess_provider = None
+            sess_model = None
+        resolved_provider = sess_provider or defaults.get("provider")
+        resolved_model = sess_model or defaults.get("model")
         return {
             "live": False,
             "state": {
                 "model": {
-                    "id": session.get("model") or defaults.get("model") or "default",
-                    "name": session.get("model") or defaults.get("model") or "pi's default",
-                    "provider": session.get("provider") or defaults.get("provider"),
+                    "id": resolved_model or "default",
+                    "name": resolved_model or "pi's default",
+                    "provider": resolved_provider,
                 },
                 "thinkingLevel": session.get("thinking_level") or defaults.get("thinkingLevel"),
             },
@@ -484,6 +502,8 @@ def build_app(web_dist: Optional[str] = None) -> App:
                 "models": {"models": client.get_models()},
                 "stats": client.get_stats(),
             }
+        except FileNotFoundError:
+            return _offline_config(session)
         except Exception as e:
             return _err(e)
 
@@ -498,7 +518,11 @@ def build_app(web_dist: Optional[str] = None) -> App:
             client = sessions.client(session["id"])
             model_id = body.get("modelId")
             if isinstance(model_id, str) and model_id:
-                client.set_model(body.get("provider") or get_settings().get("provider"), model_id)
+                req_provider = body.get("provider")
+                if not isinstance(req_provider, str) or not req_provider.strip():
+                    matched = next((m for m in client.get_models() if m.get("id") == model_id), None)
+                    req_provider = (matched or {}).get("provider") or get_settings().get("provider")
+                client.set_model(req_provider, model_id)
                 applied.append("model")
             thinking = body.get("thinkingLevel")
             if isinstance(thinking, str) and thinking:
@@ -553,10 +577,20 @@ def build_app(web_dist: Optional[str] = None) -> App:
         session = get_session(req.params["id"])
         if not session:
             return error_response(404, "Not found")
+        if not sessions.is_running(session["id"]):
+            try:
+                client = sessions.client(session["id"])
+                return {"commands": [*get_builtin_commands(), *client.get_commands()]}
+            except (FileNotFoundError, OSError):
+                return {"commands": get_builtin_commands()}
+            except Exception as e:
+                return _err(e)
         try:
             client = sessions.client(session["id"])
             # Builtins first: they are the ones people reach for most.
             return {"commands": [*get_builtin_commands(), *client.get_commands()]}
+        except (FileNotFoundError, OSError):
+            return {"commands": get_builtin_commands()}
         except Exception as e:
             return _err(e)
 
@@ -748,12 +782,14 @@ def build_app(web_dist: Optional[str] = None) -> App:
             sessions.off(name, on_event)
         return None
 
-    # --- add-on routers (people, routines, mcp, packages, browser, voice, terminal) ---
+    # --- add-on routers ---
 
     people_routes(app)
     packages_routes(app)
     extensions_routes(app)
+    channels_routes(app)
     routines_routes(app)
+    skills_routes(app)
     mcp_routes(app)
     browser_routes(app)
     voice_routes(app)
@@ -765,6 +801,9 @@ def build_app(web_dist: Optional[str] = None) -> App:
 
     if web_dist and os.path.isdir(web_dist):
         import mimetypes
+        mimetypes.add_type("text/javascript", ".mjs")
+        mimetypes.add_type("application/wasm", ".wasm")
+        mimetypes.add_type("application/octet-stream", ".onnx")
         index_html = os.path.join(web_dist, "index.html")
 
         def static_or_spa(req):
@@ -797,6 +836,7 @@ def run() -> None:
     # directory — docker only seeds a volume that is empty, so an existing
     # deploy would carry a PATH entry pointing at nothing.
     os.makedirs(BIN_DIR, exist_ok=True)
+    os.makedirs(WORKSPACE_ROOT, exist_ok=True)
 
     from .httpd import make_server
 
@@ -809,7 +849,7 @@ def run() -> None:
         "agent_read_revision = revision WHERE active_call IS NOT NULL"
     )
 
-    print(f"pithagoras listening on :{PORT}")
+    print(f"pithagoras (python) listening on :{PORT}")
     print(f"  local bin: {BIN_DIR}")
     print(f"  executor: {EXECUTOR_KIND}")
     print(f"  workspaces: {WORKSPACE_ROOT}")
@@ -818,6 +858,15 @@ def run() -> None:
     # Schedules resume with the server; a routine due while it was down does
     # not fire retroactively, it simply waits for its next slot.
     routine_supervisor.start()
+
+    def _start_channels() -> None:
+        try:
+            channel_supervisor.sync()
+            print(f"  channels: {channel_supervisor.summary()}")
+        except Exception as e:
+            print(f"[portal] channel startup failed: {e}")
+
+    threading.Thread(target=_start_channels, daemon=True).start()
     # Keeps the agent's browser rendering when nobody has the panel open.
     watch_browser_frames()
     # Reports how far llama.cpp has got through a prompt, which is otherwise
@@ -832,6 +881,7 @@ def run() -> None:
         import signal as _signal
         print(f"{_signal.Signals(signum).name} received — stopping running sessions")
         routine_supervisor.stop()
+        channel_supervisor.shutdown()
         sessions.shutdown()
         # Close in a thread: serve_forever is what is running on this one.
         threading.Thread(target=server.shutdown, daemon=True).start()

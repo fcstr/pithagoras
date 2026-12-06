@@ -340,7 +340,7 @@ def make_server(app: App, port: int, host: str = "0.0.0.0") -> Server:
 
 def set_cookie_header(name: str, value: str, *, max_age: Optional[int] = None,
                       http_only: bool = True, path: str = "/", same_site: str = "Lax",
-                      secure: bool = False) -> str:
+                      secure: bool = False, partitioned: bool = False) -> str:
     parts = [f"{name}={value}", f"Path={path}", f"SameSite={same_site}"]
     if max_age is not None:
         parts.append(f"Max-Age={max_age}")
@@ -348,4 +348,6 @@ def set_cookie_header(name: str, value: str, *, max_age: Optional[int] = None,
         parts.append("HttpOnly")
     if secure:
         parts.append("Secure")
+    if partitioned and secure:
+        parts.append("Partitioned")
     return "; ".join(parts)

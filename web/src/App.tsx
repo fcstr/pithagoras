@@ -238,17 +238,29 @@ function Shell({
           navigate(`/s/${s.id}`);
         }}
         onDelete={async (id) => {
-          await api.deleteSession(id);
-          const list = await refreshSessions();
-          if (sessionId === id) navigate(list[0] ? `/s/${list[0].id}` : "/", { replace: true });
+          try {
+            await api.deleteSession(id);
+            const list = await refreshSessions();
+            if (sessionId === id) navigate(list[0] ? `/s/${list[0].id}` : "/", { replace: true });
+          } catch (e) {
+            setError(String(e));
+          }
         }}
         onRename={async (id, title) => {
-          await api.renameSession(id, title);
-          refreshSessions();
+          try {
+            await api.renameSession(id, title);
+            refreshSessions().catch(() => {});
+          } catch (e) {
+            setError(String(e));
+          }
         }}
         onPin={async (id, pinned) => {
-          await api.pinSession(id, pinned);
-          refreshSessions();
+          try {
+            await api.pinSession(id, pinned);
+            refreshSessions().catch(() => {});
+          } catch (e) {
+            setError(String(e));
+          }
         }}
         onOpenSettings={() =>
           navigate(sessionId ? `/s/${sessionId}/settings/general` : "/settings/general")
@@ -309,19 +321,27 @@ function Shell({
               refreshSessions();
             }}
             onAbort={async () => {
-              await api.abort(active.id);
-              refreshSessions();
+              try {
+                await api.abort(active.id);
+                refreshSessions().catch(() => {});
+              } catch (e) {
+                setError(String(e));
+              }
             }}
             onClientCommand={async (name, args) => {
-              if (name === "settings") {
-                navigate(`/s/${active.id}/settings/general`);
-              } else if (name === "new") {
-                const s = await api.createSession(active.workspace);
-                await refreshSessions();
-                navigate(`/s/${s.id}`);
-              } else if (name === "name" && args.trim()) {
-                await api.renameSession(active.id, args.trim());
-                refreshSessions();
+              try {
+                if (name === "settings") {
+                  navigate(`/s/${active.id}/settings/general`);
+                } else if (name === "new") {
+                  const s = await api.createSession(active.workspace);
+                  await refreshSessions();
+                  navigate(`/s/${s.id}`);
+                } else if (name === "name" && args.trim()) {
+                  await api.renameSession(active.id, args.trim());
+                  refreshSessions().catch(() => {});
+                }
+              } catch (e) {
+                setError(String(e));
               }
             }}
           />

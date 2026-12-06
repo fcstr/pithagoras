@@ -15,7 +15,7 @@ def agent_home() -> str:
     Kept out of the workspace root deliberately: it is not a project you would
     start a session against, and listing it as one would be misleading.
     """
-    directory = os.path.abspath(os.environ.get("AGENT_HOME", "/data/agent-home"))
+    directory = os.path.abspath(os.environ.get("AGENT_HOME", "./data/agent-home"))
     os.makedirs(directory, exist_ok=True)
     return directory
 

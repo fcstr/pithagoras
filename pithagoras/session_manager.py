@@ -217,12 +217,20 @@ class SessionManager:
 
         # The session's own choices win over the portal defaults. Without this a
         # restart relaunched pi on the default model, quietly undoing the pick.
+        from .executors import has_real_gemini_key, has_real_openrouter_key
+
         settings = get_settings()
+        provider = session.get("provider") or settings.get("provider")
+        model = session.get("model") or settings.get("model")
+        if provider == "openrouter" and has_real_gemini_key() and not has_real_openrouter_key():
+            provider = settings.get("provider") or "google"
+            model = settings.get("model") or "gemini-3.5-flash"
+            update_session(session_id, {"provider": provider, "model": model})
         client = executor.launch({
             "sessionId": session_id,
             "workspacePath": session["workspace"],
-            "provider": session.get("provider") or settings.get("provider"),
-            "model": session.get("model") or settings.get("model"),
+            "provider": provider,
+            "model": model,
             "thinkingLevel": session.get("thinking_level") or settings.get("thinkingLevel"),
             "sessionFile": session.get("pi_session_file"),
             # Channels only. A task session works inside somebody's repository and

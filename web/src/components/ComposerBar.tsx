@@ -20,7 +20,7 @@ const DEFAULT_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max
  * providers are portal-wide, so one cache serves every session, and it is only
  * refetched when somebody asks — a model list does not change on its own.
  */
-const CATALOGUE_KEY = "modelCatalogue.v1";
+const CATALOGUE_KEY = "modelCatalogue.v2";
 
 function cachedModels(): PiModel[] {
   try {
@@ -150,6 +150,7 @@ export function ComposerBar({
   const [filter, setFilter] = useState("");
   const [recents, setRecents] = useState<string[]>(readRecents);
   const [busy, setBusy] = useState(false);
+  const [configError, setConfigError] = useState<string | null>(null);
   /** Where the handle sits mid-drag, before the change is sent. */
   const [dragEffort, setDragEffort] = useState<number | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -234,13 +235,17 @@ export function ComposerBar({
 
   const applyModel = async (id: string) => {
     setBusy(true);
+    setConfigError(null);
     try {
-      await api.setConfig(sessionId, { modelId: id });
+      const target = byId.get(id);
+      await api.setConfig(sessionId, { provider: target?.provider, modelId: id });
       setRecents(pushRecent(id));
       await load();
       setOpen(null);
       setShowAll(false);
       setFilter("");
+    } catch (e) {
+      setConfigError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
@@ -260,9 +265,12 @@ export function ComposerBar({
       return;
     }
     setBusy(true);
+    setConfigError(null);
     try {
       await api.setConfig(sessionId, { thinkingLevel: level });
       await load();
+    } catch (e) {
+      setConfigError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
       setDragEffort(null);
@@ -271,6 +279,11 @@ export function ComposerBar({
 
   return (
     <div ref={ref} className="composer-toolbar relative text-xs">
+      {configError && (
+        <div className="absolute bottom-full left-0 mb-2 max-w-xs rounded-lg border border-danger/30 bg-surface px-2.5 py-1.5 text-[11px] text-danger shadow-lg">
+          {configError}
+        </div>
+      )}
       <div className="composer-settings">
         <button
           type="button"

@@ -30,7 +30,7 @@ CANDIDATES = [
     if name
 ]
 
-PROFILE = os.path.join(os.environ.get("DATA_DIR", "/data"), "browser-profile")
+PROFILE = os.path.join(os.environ.get("DATA_DIR", "./data"), "browser-profile")
 
 _child: Optional[subprocess.Popen] = None
 

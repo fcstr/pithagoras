@@ -3,18 +3,19 @@
   "private": true,
   "version": "0.1.0",
   "workspaces": [
-    "server",
     "web",
     "docs"
   ],
   "scripts": {
-    "build": "npm run build -w server && npm run build -w web",
-    "test": "npm run build -w server && npm test -w server && node --import tsx --test tests/completed-transcript.test.mts",
-    "dev:server": "npm run dev -w server",
-    "dev:web": "npm run dev -w web",
-    "start": "node server/dist/index.js",
-    "docs": "npm run dev -w docs",
-    "docs:build": "npm run build -w docs"
+    "dev": "(test -f web/dist/index.html || npm run build -w @pithagoras/web) && python3 -m pithagoras",
+    "build": "python3 -m compileall -q pithagoras && npm run build -w @pithagoras/web",
+    "lint": "python3 -m compileall -q pithagoras && npm run typecheck -w @pithagoras/web",
+    "test": "python3 -m unittest discover -s tests/python -p 'test_*.py'",
+    "dev:server": "python3 -m pithagoras",
+    "dev:web": "npm run dev -w @pithagoras/web",
+    "start": "python3 -m pithagoras",
+    "docs": "npm run dev -w pithagoras-docs",
+    "docs:build": "npm run build -w pithagoras-docs"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0"
