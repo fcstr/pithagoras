@@ -14,6 +14,7 @@ import {
   LuWrench,
 } from "react-icons/lu";
 import { api, type FoundSkill, type Skill, type SkillDiagnostic } from "../api";
+import { ConfirmDialog } from "./Modal";
 
 const inputCls =
   "w-full rounded-lg border border-line bg-raised/60 px-3 py-2 text-sm outline-none transition placeholder:text-fg-faint focus:border-accent/60";
@@ -343,6 +344,7 @@ function SkillDetail({
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
 
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   useEffect(() => setDraft(s.content), [s.name, s.content]);
 
   const act = async (fn: () => Promise<unknown>) => {
@@ -458,20 +460,28 @@ function SkillDetail({
               {saved ? "Saved" : "Save"}
             </button>
             <button
-              onClick={() => {
-                if (confirm(`Delete the skill "${s.name}"?`)) {
-                  act(async () => {
-                    await api.deleteSkill(s.name);
-                    onBack();
-                  });
-                }
-              }}
+              type="button"
+              onClick={() => setConfirmingDelete(true)}
               disabled={busy}
               className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-fg-subtle transition hover:bg-danger/10 hover:text-danger disabled:opacity-40"
             >
               <LuTrash2 className="h-3.5 w-3.5" /> Delete
             </button>
           </div>
+          {confirmingDelete && (
+            <ConfirmDialog
+              title={`Delete the skill "${s.name}"?`}
+              confirmLabel="Delete"
+              onCancel={() => setConfirmingDelete(false)}
+              onConfirm={() => {
+                setConfirmingDelete(false);
+                act(async () => {
+                  await api.deleteSkill(s.name);
+                  onBack();
+                });
+              }}
+            />
+          )}
         </>
       ) : (
         <div className="flex items-start gap-2 rounded-xl border border-line bg-raised/40 px-3 py-2 text-xs text-fg-subtle">

@@ -1,4 +1,4 @@
-"""HTTP wiring — full Python backend for Pithagoras.
+"""HTTP wiring — full Python backend for Pythagoras.
 
 Routes for auth, global settings, workspaces, sessions, per-session config,
 canvases, skills, channels, people, routines, packages, extensions, MCP,
@@ -849,7 +849,7 @@ def run() -> None:
         "agent_read_revision = revision WHERE active_call IS NOT NULL"
     )
 
-    print(f"pithagoras (python) listening on :{PORT}")
+    print(f"pythagoras (python) listening on :{PORT}")
     print(f"  local bin: {BIN_DIR}")
     print(f"  executor: {EXECUTOR_KIND}")
     print(f"  workspaces: {WORKSPACE_ROOT}")

@@ -5,12 +5,12 @@ COPY package.json package-lock.json* ./
 COPY web/package.json web/
 RUN npm install
 COPY web web
-RUN npm run build -w @pithagoras/web
+RUN npm run build -w @pythagoras/web
 
 FROM node:22-slim
 WORKDIR /app
 
-# Python 3 for the Pithagoras backend, plus git/openssh/curl/wget for agent tooling.
+# Python 3 for the Pythagoras backend, plus git/openssh/curl/wget for agent tooling.
 RUN apt-get update && apt-get install -y --no-install-recommends \
       python3 git openssh-client ca-certificates curl wget \
     && rm -rf /var/lib/apt/lists/*
@@ -21,7 +21,7 @@ COPY --from=ghcr.io/astral-sh/uv:0.12.1 /uv /uvx /usr/local/bin/
 
 RUN npm install -g @earendil-works/pi-coding-agent@latest
 
-COPY pithagoras pithagoras
+COPY pythagoras pythagoras
 COPY --from=build /app/web/dist web/dist
 
 # The builtin channel packages. Loaded from here at runtime; third-party ones
@@ -45,4 +45,4 @@ ENV PORT=3000 \
 RUN mkdir -p /data/home /data/bin /workspaces
 EXPOSE 3000
 VOLUME /data
-CMD ["python3", "-m", "pithagoras"]
+CMD ["python3", "-m", "pythagoras"]

@@ -1,4 +1,4 @@
-"""End-to-end and unit tests for the Pithagoras Python backend."""
+"""End-to-end and unit tests for the Pythagoras Python backend."""
 
 from __future__ import annotations
 
@@ -10,9 +10,9 @@ import tempfile
 import threading
 import unittest
 
-# Configure isolated temp directories BEFORE importing pithagoras modules
+# Configure isolated temp directories BEFORE importing pythagoras modules
 # because db.py / auth.py / app.py read several env vars at import time.
-_TMP_ROOT = tempfile.mkdtemp(prefix="pithagoras-test-")
+_TMP_ROOT = tempfile.mkdtemp(prefix="pythagoras-test-")
 os.environ["DATA_DIR"] = os.path.join(_TMP_ROOT, "data")
 os.environ["WORKSPACE_ROOT"] = os.path.join(_TMP_ROOT, "workspaces")
 os.environ["AGENT_HOME"] = os.path.join(_TMP_ROOT, "agent-home")
@@ -23,9 +23,9 @@ os.environ["PORTAL_SECRET"] = "test-signing-key-1234567890"
 os.environ["HOME"] = os.path.join(_TMP_ROOT, "home")
 os.makedirs(os.environ["HOME"], exist_ok=True)
 
-from pithagoras.app import build_app  # noqa: E402
-from pithagoras.channel_supervisor import channel_supervisor  # noqa: E402
-from pithagoras.httpd import make_server  # noqa: E402
+from pythagoras.app import build_app  # noqa: E402
+from pythagoras.channel_supervisor import channel_supervisor  # noqa: E402
+from pythagoras.httpd import make_server  # noqa: E402
 
 
 class BackendApiTestCase(unittest.TestCase):
@@ -372,7 +372,7 @@ class BackendApiTestCase(unittest.TestCase):
         self.assertEqual(status, 200)
 
     def test_06_gemini_provider_key_detection(self) -> None:
-        from pithagoras.executors import (
+        from pythagoras.executors import (
             has_real_gemini_key,
             has_real_openrouter_key,
             resolve_gemini_key,

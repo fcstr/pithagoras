@@ -1,4 +1,4 @@
-"""`python -m pithagoras` starts the portal."""
+"""`python -m pythagoras` starts the portal."""
 
 from .app import run
 

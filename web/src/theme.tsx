@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
  */
 export type Theme = "light" | "dark" | "system";
 
-const KEY = "pithagoras.theme";
+const KEY = "pythagoras.theme";
 const media = () => window.matchMedia("(prefers-color-scheme: light)");
 
 export const resolve = (theme: Theme): "light" | "dark" =>

@@ -19,9 +19,9 @@ from typing import Any
 
 from .docker_sock import container_state, docker_available, image_present, pull_image, request
 
-CONTAINER = "pithagoras-voice"
+CONTAINER = "pythagoras-voice"
 IMAGE = "nvidia/cuda:12.4.1-devel-ubuntu22.04"
-VOLUME = "pithagoras_voice-models"
+VOLUME = "pythagoras_voice-models"
 WHISPER_URL = "http://127.0.0.1:8188/inference"
 BREEZE_URL = "http://127.0.0.1:7862/v1/audio/speech"
 
@@ -61,11 +61,11 @@ def status() -> dict:
     if state["running"] and not pending:
         _, detail = request("GET", f"/containers/{CONTAINER}/json")
         labels = ((detail or {}).get("Config") or {}).get("Labels") or {}
-        if labels.get("pithagoras.addon") == "voice":
+        if labels.get("pythagoras.addon") == "voice":
             target = voice_network_mode()
             host_config = (detail or {}).get("HostConfig") or {}
             if (
-                labels.get("pithagoras.voice-network") != "shared-v1"
+                labels.get("pythagoras.voice-network") != "shared-v1"
                 or host_config.get("NetworkMode") != target
             ):
                 install()
@@ -149,7 +149,7 @@ def container_spec(script: str, network_mode: str) -> dict:
         "Image": IMAGE,
         "Tty": True,
         "Cmd": ["bash", "-c", script],
-        "Labels": {"pithagoras.addon": "voice", "pithagoras.voice-network": "shared-v1"},
+        "Labels": {"pythagoras.addon": "voice", "pythagoras.voice-network": "shared-v1"},
         "HostConfig": {
             "Binds": [f"{VOLUME}:/voice"],
             "NetworkMode": network_mode,
@@ -167,14 +167,14 @@ def _ensure_container(script: str) -> None:
         if status_code >= 400:
             raise Exception(f"Cannot inspect voice container: Docker {status_code}")
         labels = ((existing or {}).get("Config") or {}).get("Labels") or {}
-        if labels.get("pithagoras.addon") != "voice":
+        if labels.get("pythagoras.addon") != "voice":
             raise Exception(
-                "The pithagoras-voice container is not a managed voice add-on. "
+                "The pythagoras-voice container is not a managed voice add-on. "
                 "Rename it before installing."
             )
         host_config = (existing or {}).get("HostConfig") or {}
         current = (
-            labels.get("pithagoras.voice-network") == "shared-v1"
+            labels.get("pythagoras.voice-network") == "shared-v1"
             and host_config.get("NetworkMode") == network_mode
         )
         if current:

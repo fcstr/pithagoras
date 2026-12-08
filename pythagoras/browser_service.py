@@ -21,9 +21,9 @@ from .db import get_db, get_stored_settings
 from .docker_sock import container_state, docker_available, image_present, pull_image, request
 
 IMAGE = "lscr.io/linuxserver/chromium:latest"
-CONTAINER = "pithagoras-browser"
+CONTAINER = "pythagoras-browser"
 # The name compose used, so an existing profile — and its logins — carries over.
-VOLUME = os.environ.get("BROWSER_VOLUME", "pithagoras_browser-profile")
+VOLUME = os.environ.get("BROWSER_VOLUME", "pythagoras_browser-profile")
 
 
 def config() -> dict:

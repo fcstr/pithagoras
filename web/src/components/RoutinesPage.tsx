@@ -11,6 +11,7 @@ import {
   LuTrash2,
 } from "react-icons/lu";
 import { api, type ReportTarget, type ReportTo, type Routine } from "../api";
+import { ConfirmDialog } from "./Modal";
 
 const inputCls =
   "w-full rounded-lg border border-line bg-raised/60 px-3 py-2 text-sm outline-none transition placeholder:text-fg-faint focus:border-accent/60";
@@ -488,6 +489,8 @@ function RoutineDetail({
     setReport(reportValue(r));
   }, [r.id, r.updatedAt]);
 
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+
   useEffect(() => {
     api
       .reportTargets()
@@ -795,20 +798,29 @@ function RoutineDetail({
         </button>
 
         <button
-          onClick={() => {
-            if (confirm(`Delete "${r.name}"? Its sessions are kept.`)) {
-              act("save", async () => {
-                await api.deleteRoutine(r.id);
-                onBack();
-              });
-            }
-          }}
+          type="button"
+          onClick={() => setConfirmingDelete(true)}
           disabled={busy !== null}
           className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-fg-subtle transition hover:bg-danger/10 hover:text-danger disabled:opacity-40"
         >
           <LuTrash2 className="h-3.5 w-3.5" /> Delete
         </button>
       </div>
+      {confirmingDelete && (
+        <ConfirmDialog
+          title={`Delete "${r.name}"?`}
+          message="Its sessions are kept."
+          confirmLabel="Delete"
+          onCancel={() => setConfirmingDelete(false)}
+          onConfirm={() => {
+            setConfirmingDelete(false);
+            act("save", async () => {
+              await api.deleteRoutine(r.id);
+              onBack();
+            });
+          }}
+        />
+      )}
     </>
   );
 }

@@ -216,7 +216,7 @@ def error_response(status: int, message: str) -> Response:
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     app: App = None  # type: ignore[assignment]
-    server_version = "pithagoras/0.1"
+    server_version = "pythagoras/0.1"
 
     # Quieter logging, matching the portal's sparse output.
     def log_message(self, fmt: str, *args):  # noqa: A003

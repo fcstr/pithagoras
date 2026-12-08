@@ -6,7 +6,7 @@ test('voice container shares portal networking without publishing host ports',()
  const spec=containerSpec('echo test', 'container:portal-id');
  assert.equal(spec.HostConfig.RestartPolicy.Name,'no');
  assert.deepEqual(spec.HostConfig.DeviceRequests[0].Capabilities,[['gpu']]);
- assert.ok(spec.HostConfig.Binds.includes('pithagoras_voice-models:/voice'));
+ assert.ok(spec.HostConfig.Binds.includes('pythagoras_voice-models:/voice'));
  assert.equal(spec.HostConfig.NetworkMode,'container:portal-id');
  assert.equal('PortBindings' in spec.HostConfig,false);
  assert.equal('ExposedPorts' in spec,false);

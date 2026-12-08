@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { ConfirmDialog } from "./Modal";
 import { ThemeSwitcher } from "./ThemeSwitcher";
 import {
   LuBot,
@@ -149,7 +150,7 @@ export function Sidebar({
           className="h-6 w-6 shrink-0 object-contain"
           draggable={false}
         />
-        <h1 className="text-sm font-semibold tracking-tight text-fg">Pithagoras</h1>
+        <h1 className="text-sm font-semibold tracking-tight text-fg">Pythagoras</h1>
         <span
           className="ml-auto text-[10px] uppercase tracking-wider text-fg-faint"
           title="How sessions are executed"
@@ -348,55 +349,104 @@ function SessionItem({
   onDelete: (id: string) => Promise<void>;
   onPin: (id: string, pinned: boolean) => Promise<void>;
 }) {
-  return (
-    <div
-      onClick={onSelect}
-      className={`group mb-0.5 cursor-pointer rounded-lg px-2.5 py-1.5 transition ${
-        active ? "bg-fg/[0.07]" : "hover:bg-fg/5"
-      }`}
-    >
-      <div className="flex items-center gap-2">
-        <span
-          className={`h-2 w-2 shrink-0 rounded-full ${STATUS_STYLE[s.status]}`}
-          title={STATUS_LABEL[s.status]}
-        />
-        <span
-          className="truncate text-sm text-fg"
-          onDoubleClick={(e) => {
-            e.stopPropagation();
-            const next = prompt("Rename session", s.title);
-            if (next?.trim()) onRename(s.id, next.trim());
-          }}
-        >
-          {s.title}
-        </span>
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draftTitle, setDraftTitle] = useState(s.title);
 
-        <div className="ml-auto hidden shrink-0 items-center gap-0.5 group-hover:flex">
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onPin(s.id, !s.pinned);
-            }}
-            className="rounded p-1 text-fg-subtle hover:text-accent"
-            title={s.pinned ? "Unpin" : "Pin"}
-          >
-            {s.pinned ? <LuPinOff className="h-3 w-3" /> : <LuPin className="h-3 w-3" />}
-          </button>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              if (confirm(`Delete "${s.title}"? This stops it if it is running.`)) {
-                onDelete(s.id);
-              }
-            }}
-            className="rounded p-1 text-fg-subtle hover:text-danger"
-            title="Delete session"
-          >
-            <LuTrash2 className="h-3 w-3" />
-          </button>
+  const commitRename = () => {
+    const trimmed = draftTitle.trim();
+    setEditing(false);
+    if (trimmed && trimmed !== s.title) {
+      void onRename(s.id, trimmed);
+    } else {
+      setDraftTitle(s.title);
+    }
+  };
+
+  return (
+    <>
+      <div
+        onClick={onSelect}
+        className={`group mb-0.5 cursor-pointer rounded-lg px-2.5 py-1.5 transition ${
+          active ? "bg-fg/[0.07]" : "hover:bg-fg/5"
+        }`}
+      >
+        <div className="flex items-center gap-2">
+          <span
+            className={`h-2 w-2 shrink-0 rounded-full ${STATUS_STYLE[s.status]}`}
+            title={STATUS_LABEL[s.status]}
+          />
+          {editing ? (
+            <input
+              autoFocus
+              value={draftTitle}
+              onClick={(e) => e.stopPropagation()}
+              onChange={(e) => setDraftTitle(e.target.value)}
+              onBlur={commitRename}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  commitRename();
+                } else if (e.key === "Escape") {
+                  setDraftTitle(s.title);
+                  setEditing(false);
+                }
+              }}
+              className="min-w-0 flex-1 rounded bg-raised px-1.5 py-0.5 text-sm text-fg outline-none ring-1 ring-accent/50"
+            />
+          ) : (
+            <span
+              className="truncate text-sm text-fg"
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                setDraftTitle(s.title);
+                setEditing(true);
+              }}
+            >
+              {s.title}
+            </span>
+          )}
+
+          <div className="ml-auto hidden shrink-0 items-center gap-0.5 group-hover:flex">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                void onPin(s.id, !s.pinned);
+              }}
+              className="rounded p-1 text-fg-subtle hover:text-accent"
+              title={s.pinned ? "Unpin" : "Pin"}
+            >
+              {s.pinned ? <LuPinOff className="h-3 w-3" /> : <LuPin className="h-3 w-3" />}
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setConfirmingDelete(true);
+              }}
+              className="rounded p-1 text-fg-subtle hover:text-danger"
+              title="Delete session"
+            >
+              <LuTrash2 className="h-3 w-3" />
+            </button>
+          </div>
         </div>
+        <div className="truncate pl-4 text-[11px] text-fg-subtle">{s.workspace.split("/").pop()}</div>
       </div>
-      <div className="truncate pl-4 text-[11px] text-fg-subtle">{s.workspace.split("/").pop()}</div>
-    </div>
+
+      {confirmingDelete && (
+        <ConfirmDialog
+          title={`Delete "${s.title}"?`}
+          message="This stops it if it is running."
+          confirmLabel="Delete"
+          onCancel={() => setConfirmingDelete(false)}
+          onConfirm={() => {
+            setConfirmingDelete(false);
+            void onDelete(s.id);
+          }}
+        />
+      )}
+    </>
   );
 }

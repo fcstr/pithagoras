@@ -93,10 +93,12 @@ def has_real_openrouter_key(env: Optional[dict] = None) -> bool:
 
 def _pi_args(opts: dict, session_dir: str) -> list[str]:
     args = ["--mode", "rpc", "--session-dir", session_dir]
-    if opts.get("provider"):
-        args += ["--provider", opts["provider"]]
-    if opts.get("model"):
-        args += ["--model", opts["model"]]
+    provider = (opts.get("provider") or "").strip()
+    model = (opts.get("model") or "").strip()
+    if model:
+        if provider:
+            args += ["--provider", provider]
+        args += ["--model", model]
     return args
 
 
@@ -152,7 +154,7 @@ class ContainerExecutor:
         self._limits = limits
 
     def launch(self, opts: dict) -> PiRpcClient:
-        container_name = f"pithagoras-{opts['sessionId']}"
+        container_name = f"pythagoras-{opts['sessionId']}"
         session_dir = os.path.join(self._session_root, opts["sessionId"])
         os.makedirs(session_dir, exist_ok=True)
 
@@ -164,8 +166,8 @@ class ContainerExecutor:
         args = [
             "docker", "run", "-i", "--rm",
             "--name", container_name,
-            "--label", f"pithagoras.session={opts['sessionId']}",
-            "--label", "pithagoras.managed=true",
+            "--label", f"pythagoras.session={opts['sessionId']}",
+            "--label", "pythagoras.managed=true",
             "-w", "/workspace",
             "-v", f"{opts['workspacePath']}:/workspace",
             "-v", f"{session_dir}:/sessions",
@@ -186,7 +188,7 @@ class ContainerExecutor:
         return PiRpcClient(child)
 
     def cleanup(self, session_id: str) -> None:
-        subprocess.run(["docker", "rm", "-f", f"pithagoras-{session_id}"],
+        subprocess.run(["docker", "rm", "-f", f"pythagoras-{session_id}"],
                        capture_output=True, timeout=30)
 
 
@@ -194,7 +196,7 @@ def build_executor(kind: Optional[str] = None, session_root: str = "./data/sessi
     kind = kind or EXECUTOR_KIND
     if kind == "container":
         return ContainerExecutor(
-            os.environ.get("PI_IMAGE", "pithagoras-runner:latest"),
+            os.environ.get("PI_IMAGE", "pythagoras-runner:latest"),
             session_root,
             {
                 "memoryMb": int(os.environ.get("TASK_MEMORY_MB", "2048")),

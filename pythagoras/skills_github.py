@@ -136,7 +136,7 @@ def _frontmatter(file: str) -> dict:
 def _with_clone(spec: str, use: Callable[[dict], object]) -> object:
     """Clone into a temporary directory, hand over what is inside, clean up."""
     parsed = parse_spec(spec)
-    tmp = tempfile.mkdtemp(prefix="pithagoras-skill-")
+    tmp = tempfile.mkdtemp(prefix="pythagoras-skill-")
     try:
         args = ["git", "clone", "--depth", "1", "--quiet"]
         if parsed.get("ref"):

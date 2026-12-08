@@ -14,6 +14,7 @@ import {
   LuTriangleAlert,
 } from "react-icons/lu";
 import { api, type BrokenChannelPackage, type Channel, type ChannelKind } from "../api";
+import { ConfirmDialog } from "./Modal";
 
 const inputCls =
   "w-full rounded-lg border border-line bg-raised/60 px-3 py-2 text-sm outline-none transition placeholder:text-fg-faint focus:border-accent/60";
@@ -43,6 +44,7 @@ export function ChannelsPanel({ onError }: { onError: (e: string) => void }) {
   const [installing, setInstalling] = useState(false);
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState<string | null>(null);
+  const [pendingUninstall, setPendingUninstall] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
 
   const load = async () => {
@@ -241,11 +243,8 @@ export function ChannelsPanel({ onError }: { onError: (e: string) => void }) {
                 </span>
               ) : (
                 <button
-                  onClick={() => {
-                    if (confirm(`Uninstall ${k.packageName}? Configured channels are kept.`)) {
-                      act(() => api.removeChannelPackage(k.packageName));
-                    }
-                  }}
+                  type="button"
+                  onClick={() => setPendingUninstall(k.packageName)}
                   className="shrink-0 rounded p-1 text-fg-subtle hover:text-danger"
                   title="Uninstall"
                 >
@@ -255,6 +254,19 @@ export function ChannelsPanel({ onError }: { onError: (e: string) => void }) {
             </li>
           ))}
         </ul>
+        {pendingUninstall && (
+          <ConfirmDialog
+            title={`Uninstall ${pendingUninstall}?`}
+            message="Configured channels are kept."
+            confirmLabel="Uninstall"
+            onCancel={() => setPendingUninstall(null)}
+            onConfirm={() => {
+              const pkg = pendingUninstall;
+              setPendingUninstall(null);
+              act(() => api.removeChannelPackage(pkg));
+            }}
+          />
+        )}
 
         {broken.length > 0 && (
           <ul className="mt-2 space-y-1">
@@ -392,6 +404,7 @@ function ChannelDetail({
   const [relayTools, setRelayTools] = useState(ch.relayTools);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
 
   useEffect(() => {
     setName(ch.name);
@@ -630,28 +643,35 @@ function ChannelDetail({
           )}
         </button>
         <button
-          onClick={() => {
-            // Say what happens to the conversations rather than leaving someone
-            // to discover later that the agent forgot them.
-            const fate =
-              ch.sessionCount > 0
-                ? `\n\nIts ${ch.sessionCount} conversation${
-                    ch.sessionCount === 1 ? "" : "s"
-                  } are kept, and come back if you recreate a channel with the slug "${ch.slug}".`
-                : "";
-            if (confirm(`Remove "${ch.name}"?${fate}`)) {
-              act(async () => {
-                await api.deleteChannel(ch.id);
-                onBack();
-              });
-            }
-          }}
+          type="button"
+          onClick={() => setConfirmingRemove(true)}
           disabled={busy}
           className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-fg-subtle transition hover:bg-danger/10 hover:text-danger disabled:opacity-40"
         >
           <LuTrash2 className="h-3.5 w-3.5" /> Remove channel
         </button>
       </div>
+      {confirmingRemove && (
+        <ConfirmDialog
+          title={`Remove "${ch.name}"?`}
+          message={
+            ch.sessionCount > 0
+              ? `Its ${ch.sessionCount} conversation${
+                  ch.sessionCount === 1 ? "" : "s"
+                } are kept, and come back if you recreate a channel with the slug "${ch.slug}".`
+              : undefined
+          }
+          confirmLabel="Remove"
+          onCancel={() => setConfirmingRemove(false)}
+          onConfirm={() => {
+            setConfirmingRemove(false);
+            act(async () => {
+              await api.deleteChannel(ch.id);
+              onBack();
+            });
+          }}
+        />
+      )}
     </>
   );
 }

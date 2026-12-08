@@ -22,7 +22,7 @@ test('upload a voice reference, select it, save settings, and delete it',async({
  await expect(page.getByLabel('Voice reference preview')).toBeVisible();
  await page.getByRole('button',{name:'Save voice settings',exact:true}).click();
  expect(config.voice).toBe('voice-test');
- await page.screenshot({path:'/tmp/pithagoras-voice-library.png',fullPage:true});
+ await page.screenshot({path:'/tmp/pythagoras-voice-library.png',fullPage:true});
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Delete voice',exact:true}).click();
  await expect(page.getByRole('combobox',{name:'Speaking voice',exact:true})).toHaveValue('design');
  await expect(page.locator('#error')).toBeEmpty();

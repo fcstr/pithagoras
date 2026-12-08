@@ -1,5 +1,5 @@
 {
-  "name": "pithagoras",
+  "name": "pythagoras",
   "private": true,
   "version": "0.1.0",
   "workspaces": [
@@ -7,17 +7,20 @@
     "docs"
   ],
   "scripts": {
-    "dev": "(test -f web/dist/index.html || npm run build -w @pithagoras/web) && python3 -m pithagoras",
-    "build": "python3 -m compileall -q pithagoras && npm run build -w @pithagoras/web",
-    "lint": "python3 -m compileall -q pithagoras && npm run typecheck -w @pithagoras/web",
+    "dev": "(test -f web/dist/index.html || npm run build -w @pythagoras/web) && python3 -m pythagoras",
+    "build": "python3 -m compileall -q pythagoras && npm run build -w @pythagoras/web",
+    "lint": "python3 -m compileall -q pythagoras && npm run typecheck -w @pythagoras/web",
     "test": "python3 -m unittest discover -s tests/python -p 'test_*.py'",
-    "dev:server": "python3 -m pithagoras",
-    "dev:web": "npm run dev -w @pithagoras/web",
-    "start": "python3 -m pithagoras",
-    "docs": "npm run dev -w pithagoras-docs",
-    "docs:build": "npm run build -w pithagoras-docs"
+    "dev:server": "python3 -m pythagoras",
+    "dev:web": "npm run dev -w @pythagoras/web",
+    "start": "python3 -m pythagoras",
+    "docs": "npm run dev -w pythagoras-docs",
+    "docs:build": "npm run build -w pythagoras-docs"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0"
+  },
+  "dependencies": {
+    "@earendil-works/pi-coding-agent": "^1.8.0"
   }
 }

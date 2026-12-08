@@ -43,11 +43,11 @@ def _builtin_dir() -> str:
 
 
 def _is_channel_package(meta: dict[str, Any]) -> bool:
-    pith = meta.get("pithagoras")
-    if isinstance(pith, dict) and pith.get("channel"):
+    pyth = meta.get("pythagoras")
+    if isinstance(pyth, dict) and pyth.get("channel"):
         return True
     name = meta.get("name") or ""
-    return isinstance(name, str) and name.startswith("pithagoras-channel-")
+    return isinstance(name, str) and name.startswith("pythagoras-channel-")
 
 
 def _candidate_dirs() -> list[tuple[str, bool]]:
@@ -123,7 +123,7 @@ def _inspect_js_entry(entry: str) -> dict[str, Any]:
 
 
 def _inspect_py_entry(entry: str, package_name: str) -> dict[str, Any]:
-    spec = importlib.util.spec_from_file_location(f"pithagoras_ext_channel_{re.sub(r'[^a-zA-Z0-9_]', '_', package_name)}", entry)
+    spec = importlib.util.spec_from_file_location(f"pythagoras_ext_channel_{re.sub(r'[^a-zA-Z0-9_]', '_', package_name)}", entry)
     if not spec or not spec.loader:
         raise RuntimeError(f"Cannot load Python channel module at {entry}")
     mod = importlib.util.module_from_spec(spec)
@@ -216,7 +216,7 @@ def install_channel_package(spec: str) -> str:
     if not os.path.exists(pkg_file):
         os.makedirs(directory, exist_ok=True)
         with open(pkg_file, "w", encoding="utf8") as f:
-            json.dump({"name": "pithagoras-channels", "private": True, "dependencies": {}}, f, indent=2)
+            json.dump({"name": "pythagoras-channels", "private": True, "dependencies": {}}, f, indent=2)
             f.write("\n")
 
     proc = subprocess.run(

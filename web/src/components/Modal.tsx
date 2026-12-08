@@ -77,3 +77,69 @@ export function Modal({
     </div>
   );
 }
+
+/**
+ * In-app confirmation dialog. Avoids native window.confirm(), which browsers
+ * silently block inside cross-origin iframes.
+ */
+export function ConfirmDialog({
+  title,
+  message,
+  confirmLabel = "Delete",
+  onConfirm,
+  onCancel,
+}: {
+  title: string;
+  message?: string;
+  confirmLabel?: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCancel();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onCancel]);
+
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-canvas/80 p-4 backdrop-blur-sm"
+      onMouseDown={(e) => e.target === e.currentTarget && onCancel()}
+    >
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="confirm-dialog-title"
+        className="w-full max-w-sm overflow-hidden rounded-2xl border border-line bg-surface shadow-pop"
+      >
+        <div className="px-5 py-4">
+          <h3 id="confirm-dialog-title" className="text-sm font-semibold text-fg">
+            {title}
+          </h3>
+          {message && (
+            <p className="mt-1.5 whitespace-pre-line text-xs text-fg-muted">{message}</p>
+          )}
+        </div>
+        <div className="flex justify-end gap-2 border-t border-line px-5 py-3">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="rounded-lg bg-fg/5 px-3 py-1.5 text-xs text-fg transition hover:bg-fg/10"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            autoFocus
+            onClick={onConfirm}
+            className="rounded-lg bg-danger/15 px-3 py-1.5 text-xs font-medium text-danger ring-1 ring-inset ring-danger/30 transition hover:bg-danger/25"
+          >
+            {confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
